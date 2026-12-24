@@ -1,12 +1,16 @@
 USE bi_platform;
 
+-- fact_sales has one row per order item; revenue = price + freight.
+-- dim_payment has one row per payment. Do not join the two directly:
+-- an order's payment would repeat for every item in the order.
+
 -- ----------------------------------------------------
 -- 1. Sales Summary
 -- ----------------------------------------------------
 CREATE OR REPLACE VIEW sales_summary AS
 SELECT
     DATE(order_purchase_timestamp) AS order_date,
-    SUM(payment_value) AS revenue,
+    SUM(revenue) AS revenue,
     COUNT(DISTINCT order_id) AS total_orders
 FROM fact_sales
 GROUP BY DATE(order_purchase_timestamp);
@@ -18,7 +22,7 @@ CREATE OR REPLACE VIEW top_products AS
 SELECT
     fs.product_id,
     dp.product_category_name_english,
-    SUM(fs.price) AS revenue,
+    SUM(fs.revenue) AS revenue,
     COUNT(*) AS quantity
 FROM fact_sales fs
 JOIN dim_product dp
@@ -36,7 +40,7 @@ SELECT
     COUNT(*) AS total_transactions,
     SUM(payment_value) AS total_revenue,
     AVG(payment_value) AS average_payment
-FROM fact_sales
+FROM dim_payment
 GROUP BY payment_type;
 
 -- ----------------------------------------------------
@@ -47,7 +51,7 @@ SELECT
     fs.seller_id,
     ds.seller_state,
     COUNT(DISTINCT fs.order_id) AS total_orders,
-    SUM(fs.payment_value) AS revenue
+    SUM(fs.revenue) AS revenue
 FROM fact_sales fs
 JOIN dim_seller ds
 ON fs.seller_id = ds.seller_id
@@ -57,17 +61,18 @@ GROUP BY
 
 -- ----------------------------------------------------
 -- 5. Customer Revenue
+-- customer_id is new for every order; customer_unique_id is the person.
 -- ----------------------------------------------------
 CREATE OR REPLACE VIEW customer_revenue AS
 SELECT
-    fs.customer_id,
+    dc.customer_unique_id,
     dc.customer_state,
-    SUM(fs.payment_value) AS revenue
+    SUM(fs.revenue) AS revenue
 FROM fact_sales fs
 JOIN dim_customer dc
 ON fs.customer_id = dc.customer_id
 GROUP BY
-    fs.customer_id,
+    dc.customer_unique_id,
     dc.customer_state;
 
 -- ----------------------------------------------------
@@ -77,7 +82,7 @@ CREATE OR REPLACE VIEW monthly_sales AS
 SELECT
     YEAR(order_purchase_timestamp) AS year,
     MONTH(order_purchase_timestamp) AS month,
-    SUM(payment_value) AS revenue,
+    SUM(revenue) AS revenue,
     COUNT(DISTINCT order_id) AS total_orders
 FROM fact_sales
 GROUP BY

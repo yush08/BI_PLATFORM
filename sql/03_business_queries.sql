@@ -4,7 +4,7 @@ USE bi_platform;
 -- 1. Total Revenue
 -- =====================================================
 SELECT
-    SUM(payment_value) AS Total_Revenue
+    SUM(revenue) AS Total_Revenue
 FROM fact_sales;
 
 -- =====================================================
@@ -18,7 +18,7 @@ FROM fact_sales;
 -- 3. Average Order Value
 -- =====================================================
 SELECT
-    AVG(payment_value) AS Average_Order_Value
+    SUM(revenue) / COUNT(DISTINCT order_id) AS Average_Order_Value
 FROM fact_sales;
 
 -- =====================================================
@@ -27,7 +27,7 @@ FROM fact_sales;
 SELECT
     YEAR(order_purchase_timestamp) AS Year,
     MONTH(order_purchase_timestamp) AS Month,
-    SUM(payment_value) AS Revenue
+    SUM(revenue) AS Revenue
 FROM fact_sales
 GROUP BY Year, Month
 ORDER BY Year, Month;
@@ -37,7 +37,7 @@ ORDER BY Year, Month;
 -- =====================================================
 SELECT
     seller_id,
-    SUM(payment_value) AS Revenue
+    SUM(revenue) AS Revenue
 FROM fact_sales
 GROUP BY seller_id
 ORDER BY Revenue DESC
@@ -48,7 +48,7 @@ LIMIT 10;
 -- =====================================================
 SELECT
     dp.product_category_name_english,
-    SUM(fs.payment_value) AS Revenue
+    SUM(fs.revenue) AS Revenue
 FROM fact_sales fs
 JOIN dim_product dp
 ON fs.product_id = dp.product_id
@@ -61,7 +61,7 @@ LIMIT 10;
 -- =====================================================
 SELECT
     dc.customer_state,
-    SUM(fs.payment_value) AS Revenue
+    SUM(fs.revenue) AS Revenue
 FROM fact_sales fs
 JOIN dim_customer dc
 ON fs.customer_id = dc.customer_id
@@ -74,7 +74,7 @@ ORDER BY Revenue DESC;
 SELECT
     payment_type,
     COUNT(*) AS Total_Payments
-FROM fact_sales
+FROM dim_payment
 GROUP BY payment_type
 ORDER BY Total_Payments DESC;
 
@@ -89,10 +89,12 @@ FROM fact_sales;
 -- 10. Top 10 Customers by Revenue
 -- =====================================================
 SELECT
-    customer_id,
-    SUM(payment_value) AS Total_Spent
-FROM fact_sales
-GROUP BY customer_id
+    dc.customer_unique_id,
+    SUM(fs.revenue) AS Total_Spent
+FROM fact_sales fs
+JOIN dim_customer dc
+ON fs.customer_id = dc.customer_id
+GROUP BY dc.customer_unique_id
 ORDER BY Total_Spent DESC
 LIMIT 10;
 
@@ -101,7 +103,7 @@ LIMIT 10;
 -- =====================================================
 SELECT
     ds.seller_state,
-    SUM(fs.payment_value) AS Revenue
+    SUM(fs.revenue) AS Revenue
 FROM fact_sales fs
 JOIN dim_seller ds
 ON fs.seller_id = ds.seller_id
@@ -160,7 +162,7 @@ ORDER BY Highest_Freight DESC;
 SELECT
     payment_type,
     AVG(payment_value) AS Average_Payment
-FROM fact_sales
+FROM dim_payment
 GROUP BY payment_type
 ORDER BY Average_Payment DESC;
 
@@ -170,7 +172,7 @@ ORDER BY Average_Payment DESC;
 SELECT
     payment_type,
     COUNT(DISTINCT order_id) AS Total_Orders
-FROM fact_sales
+FROM dim_payment
 GROUP BY payment_type
 ORDER BY Total_Orders DESC;
 
@@ -180,7 +182,7 @@ ORDER BY Total_Orders DESC;
 SELECT
     payment_type,
     AVG(payment_installments) AS Average_Installments
-FROM fact_sales
+FROM dim_payment
 GROUP BY payment_type
 ORDER BY Average_Installments DESC;
 

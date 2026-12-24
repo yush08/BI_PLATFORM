@@ -72,6 +72,7 @@ def load_warehouse(
         index=False,
         dtype={
             "customer_id": String(32),
+            "customer_unique_id": String(32),
             "customer_city": String(100),
             "customer_state": String(2)
         }
@@ -125,7 +126,10 @@ def load_warehouse(
         if_exists="replace",
         index=False,
         dtype={
-            "payment_type": String(30)
+            "order_id": String(32),
+            "payment_type": String(30),
+            "payment_installments": Integer(),
+            "payment_value": Float(precision=53)
         }
     )
 
@@ -166,11 +170,9 @@ def load_warehouse(
             "customer_id": String(32),
             "product_id": String(32),
             "seller_id": String(32),
-            "payment_type": String(30),
-            "payment_installments": Integer(),
-            "price": Float(),
-            "freight_value": Float(),
-            "payment_value": Float(),
+            "price": Float(precision=53),
+            "freight_value": Float(precision=53),
+            "revenue": Float(precision=53),
             "order_purchase_timestamp": DateTime()
         }
     )

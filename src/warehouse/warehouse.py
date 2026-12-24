@@ -69,24 +69,27 @@ def build_dim_payment(datasets):
     return dim_payment
 
 def build_fact_sales(datasets):
+    """
+    One row per order item.
+
+    Payments are not joined here: they belong to the whole order, so an
+    order with several items would repeat its payment and overstate revenue.
+    Payment figures live in dim_payment (one row per payment).
+    """
 
     orders = datasets["orders"].copy()
     order_items = datasets["order_items"].copy()
-    payments = datasets["payments"].copy()
 
     # Merge orders with order items
     fact_sales = orders.merge(
         order_items,
         on="order_id",
-        how="inner"
+        how="inner",
+        validate="one_to_many"
     )
 
-    # Merge with payments
-    fact_sales = fact_sales.merge(
-        payments,
-        on="order_id",
-        how="left"
-    )
+    # Revenue = item price + freight
+    fact_sales["revenue"] = fact_sales["price"] + fact_sales["freight_value"]
 
     return fact_sales
 
