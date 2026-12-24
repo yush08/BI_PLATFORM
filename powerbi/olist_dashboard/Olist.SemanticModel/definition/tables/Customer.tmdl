@@ -1,0 +1,36 @@
+table Customer
+	lineageTag: 07be307a-dc3d-434e-81a2-218235209670
+
+	column 'Customer ID'
+		dataType: string
+		isHidden
+		isKey
+		lineageTag: 41c9bdb6-8f30-4e5e-b747-a80beab032d8
+		summarizeBy: none
+		sourceColumn: Customer ID
+
+	column 'Customer City'
+		dataType: string
+		lineageTag: 92e1ef6a-0540-4864-a50e-0b8eba23fdbe
+		summarizeBy: none
+		sourceColumn: Customer City
+
+	column 'Customer State'
+		dataType: string
+		lineageTag: a152b80b-add9-4c2a-8204-69c4ea87c10e
+		summarizeBy: none
+		sourceColumn: Customer State
+
+	partition Customer = m
+		mode: import
+		source =
+				let
+				    StateNames = [AC="Acre", AL="Alagoas", AP="Amapá", AM="Amazonas", BA="Bahia", CE="Ceará", DF="Distrito Federal", ES="Espírito Santo", GO="Goiás", MA="Maranhão", MT="Mato Grosso", MS="Mato Grosso do Sul", MG="Minas Gerais", PA="Pará", PB="Paraíba", PR="Paraná", PE="Pernambuco", PI="Piauí", RJ="Rio de Janeiro", RN="Rio Grande do Norte", RS="Rio Grande do Sul", RO="Rondônia", RR="Roraima", SC="Santa Catarina", SP="São Paulo", SE="Sergipe", TO="Tocantins"],
+				    Src = Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_customers_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]),
+				    City = Table.TransformColumns(Src, {{"customer_city", Text.Proper, type text}}),
+				    AddState = Table.AddColumn(City, "Customer State", each Record.FieldOrDefault(StateNames, [customer_state], [customer_state]), type text),
+				    Renamed = Table.RenameColumns(AddState, {{"customer_id", "Customer ID"}, {"customer_city", "Customer City"}}),
+				    Final = Table.SelectColumns(Renamed, {"Customer ID", "Customer City", "Customer State"})
+				in
+				    Final
+

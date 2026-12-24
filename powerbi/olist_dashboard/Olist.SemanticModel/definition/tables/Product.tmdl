@@ -1,0 +1,35 @@
+table Product
+	lineageTag: 7636ec29-d916-4467-844b-60a08acb9a55
+
+	column 'Product ID'
+		dataType: string
+		isHidden
+		isKey
+		lineageTag: c2c77d24-74a1-41b6-a03f-ecbfe4129fe6
+		summarizeBy: none
+		sourceColumn: Product ID
+
+	column Category
+		dataType: string
+		lineageTag: 5423ea90-2d23-48cd-be0c-94d347bb25cc
+		summarizeBy: none
+		sourceColumn: Category
+
+	partition Product = m
+		mode: import
+		source =
+				let
+				    Src = Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_products_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), {"product_id", "product_category_name"}),
+				    Tr = Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "product_category_name_translation.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]),
+				    J = Table.NestedJoin(Src, {"product_category_name"}, Tr, {"product_category_name"}, "t", JoinKind.LeftOuter),
+				    E = Table.ExpandTableColumn(J, "t", {"product_category_name_english"}),
+				    // English name, else the Portuguese name, else "Uncategorised".
+				    AddCat = Table.AddColumn(E, "Category", each
+				        let raw = if [product_category_name_english] <> null then [product_category_name_english] else if [product_category_name] = null or [product_category_name] = "" then "uncategorised" else [product_category_name],
+				            t = Text.Replace(raw, "_", " ")
+				        in Text.Upper(Text.Start(t, 1)) & Text.Middle(t, 1), type text),
+				    Renamed = Table.RenameColumns(AddCat, {{"product_id", "Product ID"}}),
+				    Final = Table.SelectColumns(Renamed, {"Product ID", "Category"})
+				in
+				    Final
+

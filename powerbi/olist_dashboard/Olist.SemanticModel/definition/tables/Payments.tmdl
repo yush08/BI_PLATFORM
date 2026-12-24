@@ -1,0 +1,63 @@
+table Payments
+	lineageTag: 7fd1162b-68f3-4f7c-8638-8bd53cb33c7f
+
+	column 'Order ID'
+		dataType: string
+		isHidden
+		lineageTag: 256811ca-e21f-4f1e-8268-3a4a6e763624
+		summarizeBy: none
+		sourceColumn: Order ID
+
+	column 'Customer ID'
+		dataType: string
+		isHidden
+		lineageTag: 1e9917f8-afdb-41df-b439-150418cf4a95
+		summarizeBy: none
+		sourceColumn: Customer ID
+
+	column 'Order Date'
+		dataType: dateTime
+		isHidden
+		formatString: Long Date
+		lineageTag: 4494aa2f-526f-4fbd-8a0b-d285bb15eba6
+		summarizeBy: none
+		sourceColumn: Order Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Payment Type'
+		dataType: string
+		lineageTag: deee10ef-98cf-42f9-9cc0-4ac360acb1b6
+		summarizeBy: none
+		sourceColumn: Payment Type
+
+	column Installments
+		dataType: int64
+		lineageTag: 71bbb9ee-d7ec-4e8a-a931-59918b40e010
+		summarizeBy: none
+		sourceColumn: Installments
+
+	column 'Payment Value'
+		dataType: double
+		isHidden
+		lineageTag: 85b54e0c-9865-4d9f-ae76-593d049dfd5c
+		summarizeBy: none
+		sourceColumn: Payment Value
+
+	partition Payments = m
+		mode: import
+		source =
+				let
+				    // Grain: one row per payment.
+				    Src = Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_order_payments_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]),
+				    Orders = Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_orders_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]),
+				    J = Table.NestedJoin(Src, {"order_id"}, Orders, {"order_id"}, "o", JoinKind.Inner),
+				    E = Table.ExpandTableColumn(J, "o", {"customer_id", "order_purchase_timestamp"}),
+				    Typed = Table.TransformColumnTypes(E, {{"payment_installments", Int64.Type}, {"payment_value", type number}, {"order_purchase_timestamp", type datetime}}, "en-US"),
+				    AddDate = Table.AddColumn(Typed, "Order Date", each DateTime.Date([order_purchase_timestamp]), type date),
+				    Nice = Table.TransformColumns(AddDate, {{"payment_type", each Text.Upper(Text.Start(_, 1)) & Text.Replace(Text.Middle(_, 1), "_", " "), type text}}),
+				    Renamed = Table.RenameColumns(Nice, {{"order_id", "Order ID"}, {"customer_id", "Customer ID"}, {"payment_type", "Payment Type"}, {"payment_installments", "Installments"}, {"payment_value", "Payment Value"}}),
+				    Final = Table.SelectColumns(Renamed, {"Order ID", "Customer ID", "Order Date", "Payment Type", "Installments", "Payment Value"})
+				in
+				    Final
+

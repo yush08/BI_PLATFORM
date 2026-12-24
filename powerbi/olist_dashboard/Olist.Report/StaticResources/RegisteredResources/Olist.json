@@ -1,0 +1,44 @@
+{
+  "name": "Olist",
+  "dataColors": [
+    "#3D5AFE",
+    "#A3ABB8",
+    "#1E7A45",
+    "#C62F35",
+    "#B86E00",
+    "#00819A",
+    "#7E57C2",
+    "#8D6E63"
+  ],
+  "foreground": "#1A1A2E",
+  "background": "#FFFFFF",
+  "tableAccent": "#3D5AFE",
+  "good": "#1E7A45",
+  "neutral": "#B86E00",
+  "bad": "#C62F35",
+  "maximum": "#3D5AFE",
+  "center": "#9AA7FF",
+  "minimum": "#EEF1FB",
+  "textClasses": {
+    "title": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 12,
+      "color": "#1A1A2E"
+    },
+    "header": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 12,
+      "color": "#1A1A2E"
+    },
+    "label": {
+      "fontFace": "Segoe UI",
+      "fontSize": 10,
+      "color": "#1A1A2E"
+    },
+    "callout": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 24,
+      "color": "#1A1A2E"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+table Seller
+	lineageTag: dbe04f3c-0466-4505-a15e-33846fb95588
+
+	column 'Seller ID'
+		dataType: string
+		isHidden
+		isKey
+		lineageTag: d5d75c4b-7a8e-452e-9ef0-8341f47e97e7
+		summarizeBy: none
+		sourceColumn: Seller ID
+
+	column Seller
+		dataType: string
+		lineageTag: 4af85c93-a27c-4d8a-81cc-db201f25cc34
+		summarizeBy: none
+		sourceColumn: Seller
+
+	column 'Seller City'
+		dataType: string
+		lineageTag: e033f244-1397-4c67-9c01-9c0ad6fdb6a8
+		summarizeBy: none
+		sourceColumn: Seller City
+
+	column 'Seller State'
+		dataType: string
+		lineageTag: bb866f40-3c9f-4356-9384-80fdccbda367
+		summarizeBy: none
+		sourceColumn: Seller State
+
+	partition Seller = m
+		mode: import
+		source =
+				let
+				    StateNames = [AC="Acre", AL="Alagoas", AP="Amapá", AM="Amazonas", BA="Bahia", CE="Ceará", DF="Distrito Federal", ES="Espírito Santo", GO="Goiás", MA="Maranhão", MT="Mato Grosso", MS="Mato Grosso do Sul", MG="Minas Gerais", PA="Pará", PB="Paraíba", PR="Paraná", PE="Pernambuco", PI="Piauí", RJ="Rio de Janeiro", RN="Rio Grande do Norte", RS="Rio Grande do Sul", RO="Rondônia", RR="Roraima", SC="Santa Catarina", SP="São Paulo", SE="Sergipe", TO="Tocantins"],
+				    Src = Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_sellers_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]),
+				    City = Table.TransformColumns(Src, {{"seller_city", Text.Proper, type text}}),
+				    AddState = Table.AddColumn(City, "Seller State", each Record.FieldOrDefault(StateNames, [seller_state], [seller_state]), type text),
+				    // Sellers are anonymised, so the first 8 characters of the ID act as a short name.
+				    AddShort = Table.AddColumn(AddState, "Seller", each Text.Start([seller_id], 8), type text),
+				    Renamed = Table.RenameColumns(AddShort, {{"seller_id", "Seller ID"}, {"seller_city", "Seller City"}}),
+				    Final = Table.SelectColumns(Renamed, {"Seller ID", "Seller", "Seller City", "Seller State"})
+				in
+				    Final
+

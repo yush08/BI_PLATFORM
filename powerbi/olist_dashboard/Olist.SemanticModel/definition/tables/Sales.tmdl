@@ -1,0 +1,117 @@
+table Sales
+	lineageTag: 79bffeb3-f8cb-4457-b7a7-ed1a2c750a20
+
+	column 'Order ID'
+		dataType: string
+		isHidden
+		lineageTag: e68c5859-e5b1-4a1e-a64d-4e502dad000a
+		summarizeBy: none
+		sourceColumn: Order ID
+
+	column 'Product ID'
+		dataType: string
+		isHidden
+		lineageTag: fcaaf48c-c7a6-4296-9253-4ac4a00f762d
+		summarizeBy: none
+		sourceColumn: Product ID
+
+	column 'Seller ID'
+		dataType: string
+		isHidden
+		lineageTag: 7611458f-c8f0-41b7-8723-36addc7d78ac
+		summarizeBy: none
+		sourceColumn: Seller ID
+
+	column 'Customer ID'
+		dataType: string
+		isHidden
+		lineageTag: 545e8051-08a7-4468-945d-c9e3e8781240
+		summarizeBy: none
+		sourceColumn: Customer ID
+
+	column 'Customer Unique ID'
+		dataType: string
+		isHidden
+		lineageTag: d4ae5d3d-d2f9-46b0-a719-caa9ebedbbee
+		summarizeBy: none
+		sourceColumn: Customer Unique ID
+
+	column 'Order Date'
+		dataType: dateTime
+		isHidden
+		formatString: dd mmm yyyy
+		lineageTag: afb5c198-d2e5-41c6-b207-fe40392abb1e
+		summarizeBy: none
+		sourceColumn: Order Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Order Status'
+		dataType: string
+		lineageTag: 31f82ad6-8594-4188-93a8-deab848d900c
+		summarizeBy: none
+		sourceColumn: Order Status
+
+	column Price
+		dataType: double
+		isHidden
+		lineageTag: fd67ab8b-e467-47d8-a878-5070e19b05eb
+		summarizeBy: none
+		sourceColumn: Price
+
+	column Freight
+		dataType: double
+		isHidden
+		lineageTag: b0c0691f-1d5a-4f1d-a773-f2b299d117ac
+		summarizeBy: none
+		sourceColumn: Freight
+
+	column 'Delivery Days'
+		dataType: int64
+		isHidden
+		lineageTag: a00901de-d84a-424e-80e3-7c979718918b
+		summarizeBy: none
+		sourceColumn: Delivery Days
+
+	column 'Is Late'
+		dataType: int64
+		isHidden
+		lineageTag: 0cce8fd7-49ea-466d-817f-4eb17c4a93fb
+		summarizeBy: none
+		sourceColumn: Is Late
+
+	column 'Review Score'
+		dataType: int64
+		lineageTag: e943678b-7455-4702-8cae-b9fbb00620f0
+		summarizeBy: none
+		sourceColumn: Review Score
+
+	partition Sales = m
+		mode: import
+		source =
+				let
+				    // Grain: one row per order item. Payments are deliberately NOT joined here,
+				    // because an order with several items would repeat (and overstate) its payment.
+				    Items = Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_order_items_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), {"order_id", "product_id", "seller_id", "price", "freight_value"}),
+				    Orders = Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_orders_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]),
+				    Customers = Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_customers_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), {"customer_id", "customer_unique_id"}),
+				    ReviewsRaw = Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "olist_order_reviews_dataset.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), {"order_id", "review_score", "review_answer_timestamp"}),
+				    // A few orders were reviewed more than once: keep the latest answer.
+				    Reviews = Table.Group(ReviewsRaw, {"order_id"}, {{"Review Score", each Table.Max(_, "review_answer_timestamp")[review_score]}}),
+				    J1 = Table.NestedJoin(Items, {"order_id"}, Orders, {"order_id"}, "o", JoinKind.Inner),
+				    E1 = Table.ExpandTableColumn(J1, "o", {"customer_id", "order_status", "order_purchase_timestamp", "order_delivered_customer_date", "order_estimated_delivery_date"}),
+				    J2 = Table.NestedJoin(E1, {"customer_id"}, Customers, {"customer_id"}, "c", JoinKind.LeftOuter),
+				    E2 = Table.ExpandTableColumn(J2, "c", {"customer_unique_id"}),
+				    J3 = Table.NestedJoin(E2, {"order_id"}, Reviews, {"order_id"}, "r", JoinKind.LeftOuter),
+				    E3 = Table.ExpandTableColumn(J3, "r", {"Review Score"}),
+				    Blanks = Table.ReplaceValue(E3, "", null, Replacer.ReplaceValue, {"order_delivered_customer_date", "order_estimated_delivery_date"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"price", type number}, {"freight_value", type number}, {"order_purchase_timestamp", type datetime}, {"order_delivered_customer_date", type datetime}, {"order_estimated_delivery_date", type datetime}, {"Review Score", Int64.Type}}, "en-US"),
+				    AddDate = Table.AddColumn(Typed, "Order Date", each DateTime.Date([order_purchase_timestamp]), type date),
+				    AddDays = Table.AddColumn(AddDate, "Delivery Days", each if [order_delivered_customer_date] = null then null else Number.RoundDown(Duration.TotalDays([order_delivered_customer_date] - [order_purchase_timestamp])), Int64.Type),
+				    // Late = delivered on a later calendar day than the estimate given to the customer.
+				    AddLate = Table.AddColumn(AddDays, "Is Late", each if [order_delivered_customer_date] = null then null else if DateTime.Date([order_delivered_customer_date]) > DateTime.Date([order_estimated_delivery_date]) then 1 else 0, Int64.Type),
+				    Renamed = Table.RenameColumns(AddLate, {{"order_id", "Order ID"}, {"product_id", "Product ID"}, {"seller_id", "Seller ID"}, {"customer_id", "Customer ID"}, {"customer_unique_id", "Customer Unique ID"}, {"order_status", "Order Status"}, {"price", "Price"}, {"freight_value", "Freight"}}),
+				    Final = Table.SelectColumns(Renamed, {"Order ID", "Product ID", "Seller ID", "Customer ID", "Customer Unique ID", "Order Date", "Order Status", "Price", "Freight", "Delivery Days", "Is Late", "Review Score"})
+				in
+				    Final
+

@@ -1,0 +1,47 @@
+table Period
+	lineageTag: 0e68ffbc-9310-41d1-b04b-a95aa49937f7
+
+	column Period
+		dataType: string
+		lineageTag: 942db240-c5f7-4e54-9521-923ceed65537
+		summarizeBy: none
+		sourceColumn: Period
+		sortByColumn: 'Period Order'
+
+	column 'Period Order'
+		dataType: int64
+		isHidden
+		lineageTag: f656cef9-8175-4fcb-8de9-ede2194ebb87
+		summarizeBy: none
+		sourceColumn: Period Order
+
+	column 'Period Date'
+		dataType: dateTime
+		isHidden
+		formatString: Long Date
+		lineageTag: bbaaae2b-8bf5-459e-8e2f-c687cfa2dbca
+		summarizeBy: none
+		sourceColumn: Period Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition Period = m
+		mode: import
+		source =
+				let
+				    // Drives the Period slicer: each period is listed with every date it contains.
+				    // 31 Aug 2018 is the last complete month in the Olist data.
+				    LastDate = #date(2018, 8, 31),
+				    Defs = #table(type table [Period = text, #"Period Order" = Int64.Type, Start = date, End = date], {
+				        {"Last 3 months", 1, #date(2018, 6, 1), LastDate},
+				        {"Last 6 months", 2, #date(2018, 3, 1), LastDate},
+				        {"2018 to date", 3, #date(2018, 1, 1), LastDate},
+				        {"Last 12 months", 4, #date(2017, 9, 1), LastDate},
+				        {"All time", 5, #date(2016, 1, 1), #date(2018, 12, 31)}}),
+				    AddDates = Table.AddColumn(Defs, "Period Date", each List.Dates([Start], Duration.Days([End] - [Start]) + 1, #duration(1, 0, 0, 0)), type {date}),
+				    Rows = Table.ExpandListColumn(AddDates, "Period Date"),
+				    Typed = Table.TransformColumnTypes(Rows, {{"Period Date", type date}}),
+				    Final = Table.SelectColumns(Typed, {"Period", "Period Order", "Period Date"})
+				in
+				    Final
+

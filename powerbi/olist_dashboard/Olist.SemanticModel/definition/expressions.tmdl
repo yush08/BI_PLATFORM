@@ -1,0 +1,6 @@
+/// Folder holding the Olist CSV files. Must end with a backslash.
+expression DataFolder = "D:\PROJECTS\BI_PLATFORM\data\raw\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 53afcc79-236a-4ddc-8a16-df011b9950bc
+
+	annotation PBI_ResultType = Text
+

@@ -1,0 +1,55 @@
+table Date
+	lineageTag: 8855aac6-59dc-4c9d-9caa-43e3433ab333
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: dd mmm yyyy
+		lineageTag: 410f2a11-305d-4977-9819-c60e3a86ad27
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		lineageTag: 21a79871-544d-467e-accc-4f2301aa2b39
+		summarizeBy: none
+		sourceColumn: Year
+
+	column Quarter
+		dataType: string
+		lineageTag: f84a85f3-9eba-4be3-9bce-29a51b80bb1e
+		summarizeBy: none
+		sourceColumn: Quarter
+
+	column Month
+		dataType: string
+		lineageTag: 52bf2e28-2c59-430b-acde-276beacd4828
+		summarizeBy: none
+		sourceColumn: Month
+		sortByColumn: 'Month Key'
+
+	column 'Month Key'
+		dataType: int64
+		isHidden
+		lineageTag: e4bcfe6f-63bb-45ec-b023-a0f6d95d3fc6
+		summarizeBy: none
+		sourceColumn: Month Key
+
+	partition Date = m
+		mode: import
+		source =
+				let
+				    Start = #date(2016, 1, 1),
+				    End = #date(2018, 12, 31),
+				    List = List.Dates(Start, Duration.Days(End - Start) + 1, #duration(1, 0, 0, 0)),
+				    T = Table.FromList(List, Splitter.SplitByNothing(), type table [Date = date]),
+				    Y = Table.AddColumn(T, "Year", each Date.Year([Date]), Int64.Type),
+				    Q = Table.AddColumn(Y, "Quarter", each Text.From(Date.Year([Date])) & " Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+				    M = Table.AddColumn(Q, "Month", each Date.ToText([Date], [Format="MMM yyyy", Culture="en-US"]), type text),
+				    K = Table.AddColumn(M, "Month Key", each Date.Year([Date]) * 100 + Date.Month([Date]), Int64.Type)
+				in
+				    K
+

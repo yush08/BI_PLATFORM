@@ -1,0 +1,29 @@
+relationship Sales_Date
+	fromColumn: Sales.'Order Date'
+	toColumn: Date.Date
+
+relationship Sales_Product
+	fromColumn: Sales.'Product ID'
+	toColumn: Product.'Product ID'
+
+relationship Sales_Seller
+	fromColumn: Sales.'Seller ID'
+	toColumn: Seller.'Seller ID'
+
+relationship Sales_Customer
+	fromColumn: Sales.'Customer ID'
+	toColumn: Customer.'Customer ID'
+
+relationship Payments_Date
+	fromColumn: Payments.'Order Date'
+	toColumn: Date.Date
+
+relationship Payments_Customer
+	fromColumn: Payments.'Customer ID'
+	toColumn: Customer.'Customer ID'
+
+relationship Period_Date
+	crossFilteringBehavior: bothDirections
+	fromColumn: Period.'Period Date'
+	toColumn: Date.Date
+

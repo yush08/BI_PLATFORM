@@ -1,0 +1,550 @@
+table _Measures
+	lineageTag: 29a4c64b-0d86-452d-b14e-f3da056684da
+
+	/// Item price plus freight, at order-item grain.
+	measure Revenue = SUM ( Sales[Price] ) + SUM ( Sales[Freight] )
+		formatString: \R$ #,0
+		displayFolder: 1 Core
+		lineageTag: c61dc02c-1652-4bd6-9724-f72d6f90163c
+
+	/// Orders with at least one item.
+	measure Orders = DISTINCTCOUNT ( Sales[Order ID] )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: 9afdfa31-8cdc-487f-ad18-d644c229e44a
+
+	measure 'Average Order Value' = DIVIDE ( [Revenue], [Orders] )
+		formatString: \R$ #,0
+		displayFolder: 1 Core
+		lineageTag: e49cd762-1960-49c4-9597-40ce3fd3ce36
+
+	/// Real people. Olist issues a new Customer ID per order, so that column cannot be used.
+	measure Customers = DISTINCTCOUNT ( Sales[Customer Unique ID] )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: 415e4f7d-76cb-4f65-9fcf-83a45e58079b
+
+	measure 'Items Sold' = COUNTROWS ( Sales )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: 5c378afd-aa0b-4923-a7f9-bc9848c40e24
+
+	measure 'Average Item Price' = AVERAGE ( Sales[Price] )
+		formatString: \R$ #,0
+		displayFolder: 1 Core
+		lineageTag: 495db729-a00b-4afd-a78a-9dd88d740764
+
+	/// Freight as a share of revenue.
+	measure 'Freight Share' = DIVIDE ( SUM ( Sales[Freight] ), [Revenue] )
+		formatString: 0.0%
+		displayFolder: 1 Core
+		lineageTag: be0ffb4e-827a-40e2-bcd6-207ef79948c6
+
+	measure 'Revenue per Customer' = DIVIDE ( [Revenue], [Customers] )
+		formatString: \R$ #,0
+		displayFolder: 1 Core
+		lineageTag: b092e914-8745-4c7c-bac2-e4da601f84d4
+
+	/// Customers with more than one order inside the selected period.
+	measure 'Repeat Customer Rate' =
+			DIVIDE (
+			    COUNTROWS ( FILTER ( VALUES ( Sales[Customer Unique ID] ), CALCULATE ( DISTINCTCOUNT ( Sales[Order ID] ) ) > 1 ) ),
+			    [Customers]
+			)
+		formatString: 0.0%
+		displayFolder: 1 Core
+		lineageTag: dcb65cef-0090-4e06-bb95-af6c55d7d9b9
+
+	/// Average of one score per order (1 to 5).
+	measure 'Review Score' = AVERAGEX ( SUMMARIZE ( Sales, Sales[Order ID], Sales[Review Score] ), Sales[Review Score] )
+		formatString: 0.00
+		displayFolder: 1 Core
+		lineageTag: e135a70d-ad1c-4921-a52d-85b13c7cd30b
+
+	measure 'Reviewed Orders' = CALCULATE ( [Orders], KEEPFILTERS ( NOT ISBLANK ( Sales[Review Score] ) ) )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: 45a72451-0259-4a85-8b17-1ff0c3701ad3
+
+	measure 'Active Sellers' = DISTINCTCOUNT ( Sales[Seller ID] )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: baa87a52-5083-4580-9b6d-9c4e1dccc8ea
+
+	measure 'Revenue per Seller' = DIVIDE ( [Revenue], [Active Sellers] )
+		formatString: \R$ #,0
+		displayFolder: 1 Core
+		lineageTag: 08495e7e-d52d-47ec-8335-93558e91a3e6
+
+	/// Average days from purchase to delivery.
+	measure 'Delivery Days' = AVERAGEX ( SUMMARIZE ( Sales, Sales[Order ID], Sales[Delivery Days] ), Sales[Delivery Days] )
+		formatString: 0.0
+		displayFolder: 1 Core
+		lineageTag: c8fb13fc-4772-4a17-98c4-21767dc081f8
+
+	measure 'Delivered Orders' = CALCULATE ( [Orders], KEEPFILTERS ( NOT ISBLANK ( Sales[Is Late] ) ) )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: 38f47f70-1788-44c4-9d83-a01a168cd082
+
+	/// Share of delivered orders that arrived after the estimated date.
+	measure 'Late Delivery Rate' = DIVIDE ( CALCULATE ( [Orders], KEEPFILTERS ( Sales[Is Late] = 1 ) ) + 0, [Delivered Orders] )
+		formatString: 0.0%
+		displayFolder: 1 Core
+		lineageTag: 9683b485-3697-4f44-9deb-a99860e36b62
+
+	/// What customers paid. Filters by date and customer, not by product or seller.
+	measure 'Payment Value' = SUM ( Payments[Payment Value] )
+		formatString: \R$ #,0
+		displayFolder: 1 Core
+		lineageTag: f9b2df4e-d52d-4717-bec1-253bf4397e13
+
+	/// Hides groups too small to compare.
+	measure 'Late Rate (100+ orders)' = IF ( [Delivered Orders] >= 100, [Late Delivery Rate] )
+		formatString: 0.0%
+		displayFolder: 2 Ranking
+		lineageTag: f61e39a1-066c-4431-8bf8-8d57068f21dd
+
+	/// Hides groups too small to compare.
+	measure 'Review Score (100+ orders)' = IF ( [Reviewed Orders] >= 100, [Review Score] )
+		formatString: 0.00
+		displayFolder: 2 Ranking
+		lineageTag: fdb82173-b338-4fd1-ad89-8a32f2954616
+
+	/// Hides groups too small to compare.
+	measure 'Freight Share (100+ orders)' = IF ( [Orders] >= 100, [Freight Share] )
+		formatString: 0.0%
+		displayFolder: 2 Ranking
+		lineageTag: b1416bcd-87f4-415c-8b25-399f4facea9b
+
+	measure 'Revenue LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Revenue], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: \R$ #,0
+		displayFolder: 3 Last year
+		lineageTag: 94fe62ee-f0ba-4831-8f72-c2c93dbfe0cd
+
+	measure 'Revenue Change' = DIVIDE ( [Revenue] - [Revenue LY], [Revenue LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 18a65889-c0a9-4dbd-b784-b484d98092df
+
+	measure 'Revenue vs LY' =
+			VAR c = [Revenue Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 9ac6f709-203d-4c26-afec-cc7940d92721
+
+	measure 'Revenue Colour' = IF ( ROUND ( [Revenue Change], 3 ) = 0, "#5B6472", IF ( [Revenue Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 34c8929c-a0d6-45bf-9878-5582c910ccca
+
+	measure 'Orders LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Orders], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: #,0
+		displayFolder: 3 Last year
+		lineageTag: 4fd02f3e-9c6d-4f24-98e0-23c92878eeb1
+
+	measure 'Orders Change' = DIVIDE ( [Orders] - [Orders LY], [Orders LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 4fe715e1-9f3a-4a95-9907-061beed11d3a
+
+	measure 'Orders vs LY' =
+			VAR c = [Orders Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 3427654a-7419-48be-b587-aeb1a77dad9d
+
+	measure 'Orders Colour' = IF ( ROUND ( [Orders Change], 3 ) = 0, "#5B6472", IF ( [Orders Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 5a4c2038-5711-462e-b400-bf65838d4d2d
+
+	measure 'Average Order Value LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Average Order Value], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: \R$ #,0
+		displayFolder: 3 Last year
+		lineageTag: bcae9365-4110-4d03-9169-708ccb68f5ab
+
+	measure 'Average Order Value Change' = DIVIDE ( [Average Order Value] - [Average Order Value LY], [Average Order Value LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: acd77096-32b3-47e8-955f-009ce5d69e6c
+
+	measure 'Average Order Value vs LY' =
+			VAR c = [Average Order Value Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 89964d90-765f-4b20-a62f-83b03f81e775
+
+	measure 'Average Order Value Colour' = IF ( ROUND ( [Average Order Value Change], 3 ) = 0, "#5B6472", IF ( [Average Order Value Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: acadf434-5ad7-4284-9f13-b1a5fa6b2091
+
+	measure 'Customers LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Customers], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: #,0
+		displayFolder: 3 Last year
+		lineageTag: 04ab321f-1d88-4a6d-b5bd-7feffc33f071
+
+	measure 'Customers Change' = DIVIDE ( [Customers] - [Customers LY], [Customers LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 4f57282d-30bc-4d87-9a53-ec4c935f8b3b
+
+	measure 'Customers vs LY' =
+			VAR c = [Customers Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: dc0a05be-b7f6-4a3f-b568-cd29adbf5c02
+
+	measure 'Customers Colour' = IF ( ROUND ( [Customers Change], 3 ) = 0, "#5B6472", IF ( [Customers Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: e1986bd7-2213-417d-9149-f8bb3f208dfc
+
+	measure 'Items Sold LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Items Sold], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: #,0
+		displayFolder: 3 Last year
+		lineageTag: 8fa7c974-ad02-4f7c-bb63-69e9cc0b94a8
+
+	measure 'Items Sold Change' = DIVIDE ( [Items Sold] - [Items Sold LY], [Items Sold LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 2b3c7542-e5c6-427a-ace9-3772ec8ebd80
+
+	measure 'Items Sold vs LY' =
+			VAR c = [Items Sold Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 751c4593-ba88-43f6-ba6a-0315f26405a2
+
+	measure 'Items Sold Colour' = IF ( ROUND ( [Items Sold Change], 3 ) = 0, "#5B6472", IF ( [Items Sold Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 02216ebd-a365-4e54-9225-38460c740600
+
+	measure 'Average Item Price LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Average Item Price], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: \R$ #,0
+		displayFolder: 3 Last year
+		lineageTag: 7bcff87c-24c7-4d40-b72b-b2b51ea932af
+
+	measure 'Average Item Price Change' = DIVIDE ( [Average Item Price] - [Average Item Price LY], [Average Item Price LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 03e03dc0-ccc3-4fd1-a9f1-213a4ddc9227
+
+	measure 'Average Item Price vs LY' =
+			VAR c = [Average Item Price Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: dac196dd-1fc5-4c9a-8317-3e55db4aae53
+
+	measure 'Average Item Price Colour' = "#5B6472"
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 13c9634c-fba0-4d7d-9000-0b86acc284ef
+
+	measure 'Freight Share LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Freight Share], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: 0.0%
+		displayFolder: 3 Last year
+		lineageTag: 2ff6db49-7c99-4cff-b88f-16e23d25a93d
+
+	measure 'Freight Share Change' = IF ( NOT ISBLANK ( [Freight Share LY] ), [Freight Share] - [Freight Share LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 28b702f8-7259-4b53-8386-457b0b4844e2
+
+	measure 'Freight Share vs LY' =
+			VAR c = [Freight Share Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ) * 100, "0.0" ) & " pts" & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: d3cf45af-6d03-46df-b6ba-41ffc21e4975
+
+	measure 'Freight Share Colour' = IF ( ROUND ( [Freight Share Change], 3 ) = 0, "#5B6472", IF ( [Freight Share Change] > 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 6e58e92c-5bd8-4d45-8e39-368a1851aa82
+
+	measure 'Revenue per Customer LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Revenue per Customer], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: \R$ #,0
+		displayFolder: 3 Last year
+		lineageTag: b04e7a0a-1d0b-4368-8037-2d38b879b05f
+
+	measure 'Revenue per Customer Change' = DIVIDE ( [Revenue per Customer] - [Revenue per Customer LY], [Revenue per Customer LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: a48baedc-4889-4752-9607-18b61d2de4b7
+
+	measure 'Revenue per Customer vs LY' =
+			VAR c = [Revenue per Customer Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 9ea6a03f-660a-48d6-8898-b46ba7c8263b
+
+	measure 'Revenue per Customer Colour' = IF ( ROUND ( [Revenue per Customer Change], 3 ) = 0, "#5B6472", IF ( [Revenue per Customer Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 9933c046-31c6-4612-9185-1436439f5430
+
+	measure 'Repeat Customer Rate LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Repeat Customer Rate], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: 0.0%
+		displayFolder: 3 Last year
+		lineageTag: a11719e3-ac23-43c1-8126-33b0ce0692f3
+
+	measure 'Repeat Customer Rate Change' = IF ( NOT ISBLANK ( [Repeat Customer Rate LY] ), [Repeat Customer Rate] - [Repeat Customer Rate LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: e0d599a9-f538-4af0-9144-5e9f0507c095
+
+	measure 'Repeat Customer Rate vs LY' =
+			VAR c = [Repeat Customer Rate Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ) * 100, "0.0" ) & " pts" & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: fa79a98a-1447-4beb-8250-d77a84e7bf79
+
+	measure 'Repeat Customer Rate Colour' = IF ( ROUND ( [Repeat Customer Rate Change], 3 ) = 0, "#5B6472", IF ( [Repeat Customer Rate Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: c700d708-f03e-4930-bdb8-1b4e5e3ce486
+
+	measure 'Review Score LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Review Score], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: 0.00
+		displayFolder: 3 Last year
+		lineageTag: 5a79f1da-30a9-4d19-add3-71d17544354f
+
+	measure 'Review Score Change' = IF ( NOT ISBLANK ( [Review Score LY] ), [Review Score] - [Review Score LY] )
+		formatString: +0.00;-0.00;0.00
+		displayFolder: 4 Change vs last year
+		lineageTag: 6bcac16c-6baf-40ea-90ad-437ef7fa7e4d
+
+	measure 'Review Score vs LY' =
+			VAR c = [Review Score Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 2 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.00" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 4e8967ef-7fe6-4add-ab6d-42583022e68d
+
+	measure 'Review Score Colour' = IF ( ROUND ( [Review Score Change], 2 ) = 0, "#5B6472", IF ( [Review Score Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 956e45af-a9df-4f9d-8d53-dfdae9220f3e
+
+	measure 'Active Sellers LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Active Sellers], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: #,0
+		displayFolder: 3 Last year
+		lineageTag: ec90a96b-a2cc-438f-8186-a45d169f40ed
+
+	measure 'Active Sellers Change' = DIVIDE ( [Active Sellers] - [Active Sellers LY], [Active Sellers LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 77355afe-1c61-446f-a5b1-41cd7bba1f46
+
+	measure 'Active Sellers vs LY' =
+			VAR c = [Active Sellers Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: a3ec84f1-b597-4a95-a326-be8897858927
+
+	measure 'Active Sellers Colour' = IF ( ROUND ( [Active Sellers Change], 3 ) = 0, "#5B6472", IF ( [Active Sellers Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 4e473c99-4b3f-4a62-b200-06ebd23ae873
+
+	measure 'Revenue per Seller LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Revenue per Seller], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: \R$ #,0
+		displayFolder: 3 Last year
+		lineageTag: bb3fcbbd-be92-4ecf-ae73-b72238a0ae2b
+
+	measure 'Revenue per Seller Change' = DIVIDE ( [Revenue per Seller] - [Revenue per Seller LY], [Revenue per Seller LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: 37a43c95-c0bd-4e5f-9cff-6badc2085450
+
+	measure 'Revenue per Seller vs LY' =
+			VAR c = [Revenue per Seller Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0%" ) & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: bd3bf499-bac0-4ffd-ba47-26079d83abba
+
+	measure 'Revenue per Seller Colour' = IF ( ROUND ( [Revenue per Seller Change], 3 ) = 0, "#5B6472", IF ( [Revenue per Seller Change] < 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 22e0f766-491b-4d8a-8932-5f1326dddb97
+
+	measure 'Delivery Days LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Delivery Days], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: 0.0
+		displayFolder: 3 Last year
+		lineageTag: 3ea2c4df-232f-46d4-a0c8-460bf75f0607
+
+	measure 'Delivery Days Change' = IF ( NOT ISBLANK ( [Delivery Days LY] ), [Delivery Days] - [Delivery Days LY] )
+		formatString: +0.0;-0.0;0.0
+		displayFolder: 4 Change vs last year
+		lineageTag: b71bc767-9165-48d6-bccc-ac69e65fe05f
+
+	measure 'Delivery Days vs LY' =
+			VAR c = [Delivery Days Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 1 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ), "0.0" ) & " days" & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 65fc231d-6c89-4157-adaa-e2a2615606e0
+
+	measure 'Delivery Days Colour' = IF ( ROUND ( [Delivery Days Change], 1 ) = 0, "#5B6472", IF ( [Delivery Days Change] > 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 76ac0854-2954-485f-921a-5b4f3d94ec61
+
+	measure 'Late Delivery Rate LY' =
+			IF (
+			    SELECTEDVALUE ( Period[Period], "All time" ) <> "All time",
+			    VAR PriorDates = SELECTCOLUMNS ( VALUES ( 'Date'[Date] ), "d", EDATE ( 'Date'[Date], -12 ) )
+			    RETURN
+			        CALCULATE ( [Late Delivery Rate], REMOVEFILTERS ( Period ), REMOVEFILTERS ( 'Date' ), TREATAS ( PriorDates, 'Date'[Date] ) )
+			)
+		formatString: 0.0%
+		displayFolder: 3 Last year
+		lineageTag: 90742843-6a2b-4a06-b0e9-6e9110118cd5
+
+	measure 'Late Delivery Rate Change' = IF ( NOT ISBLANK ( [Late Delivery Rate LY] ), [Late Delivery Rate] - [Late Delivery Rate LY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 4 Change vs last year
+		lineageTag: d9df7e38-4849-4bc8-b346-5f25519cef1b
+
+	measure 'Late Delivery Rate vs LY' =
+			VAR c = [Late Delivery Rate Change]
+			RETURN
+			    IF ( ISBLANK ( c ), "No prior year", IF ( ROUND ( c, 3 ) = 0, "Same as last year", IF ( c < 0, "▼ ", "▲ " ) & FORMAT ( ABS ( c ) * 100, "0.0" ) & " pts" & " vs last year" ) )
+		displayFolder: 5 Labels
+		lineageTag: 504019b5-6e43-4b2d-b03f-b6534e836c23
+
+	measure 'Late Delivery Rate Colour' = IF ( ROUND ( [Late Delivery Rate Change], 3 ) = 0, "#5B6472", IF ( [Late Delivery Rate Change] > 0, "#C62F35", "#1E7A45" ) )
+		isHidden
+		displayFolder: 5 Labels
+		lineageTag: 3c5ac0d5-eedc-4f50-bed6-5cb0db0993bb
+
+	/// Leaves out September 2018, which holds a single order.
+	measure 'Revenue (full months)' = CALCULATE ( [Revenue], KEEPFILTERS ( 'Date'[Date] <= DATE ( 2018, 8, 31 ) ) )
+		formatString: \R$ #,0
+		displayFolder: 6 Trend charts
+		lineageTag: 9db5d136-2206-4c0d-84b1-dc45c3ce7baa
+
+	/// Leaves out 2016 and September 2018, where a few orders swing the rate to 100%.
+	measure 'Late Rate (full months)' = CALCULATE ( [Late Delivery Rate], KEEPFILTERS ( 'Date'[Date] >= DATE ( 2017, 1, 1 ) && 'Date'[Date] <= DATE ( 2018, 8, 31 ) ) )
+		formatString: 0.0%
+		displayFolder: 6 Trend charts
+		lineageTag: 746f9451-c9fd-4ae6-bedb-4f2a8b3f4b06
+
+	measure 'Period Label' =
+			VAR s = CALCULATE ( MIN ( 'Date'[Date] ) )
+			VAR e = CALCULATE ( MAX ( 'Date'[Date] ) )
+			RETURN
+			    IF (
+			        SELECTEDVALUE ( Period[Period], "All time" ) = "All time",
+			        "All orders, Sep 2016 to Sep 2018",
+			        FORMAT ( s, "mmm yyyy" ) & " to " & FORMAT ( e, "mmm yyyy" ) & ", compared with the same months a year earlier"
+			    )
+		displayFolder: 5 Labels
+		lineageTag: d55fed42-f954-4f2a-a5ff-ca381d25149f
+
+	column Placeholder
+		dataType: string
+		isHidden
+		lineageTag: 5da9f916-0b49-4fa0-9133-2fc7b0a1b660
+		summarizeBy: none
+		sourceColumn: Placeholder
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [Placeholder = text], {})
+				in
+				    Source
+
